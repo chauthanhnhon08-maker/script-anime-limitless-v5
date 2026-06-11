@@ -1,0 +1,636 @@
+--[[
+    ╔══════════════════════════════════════════════════════════╗
+    ║                    THANH NH�ƠN HUB                       ║
+    ║     GAME: ANIME LIMITLESS - FULL FEATURES               ║
+    ║     OPTIMIZED FOR MOBILE                                ║
+    ╚══════════════════════════════════════════════════════════╝
+]]
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local is_script_active = true
+
+-- ================= NGÔN NGỮ =================
+local currentLanguage = "vi"
+
+local translations = {
+    vi = {
+        autoFarm = "TU DONG FARM",
+        killAura = "KILL AURA",
+        autoFarmLevel = "TU DONG FARM LEVEL",
+        autoChestAll = "TU DONG NHAT RUONG",
+        autoRoll = "TU DONG ROLL TRAI",
+        autoClick = "TU DONG CLICK",
+        autoAbilities = "TU DONG CHIEN THUAT",
+        autoEquip = "TU DONG EQUIP SLOT",
+        settings = "CAI DAT",
+        on = "BAT",
+        off = "TAT",
+        target = "MUC TIEU",
+        slot = "SLOT",
+        none = "Khong",
+        distance = "Khoang cach",
+        method = "Phuong thuc",
+        above = "Tren cao",
+        ground = "Mat dat",
+        selectLanguage = "Chon ngon ngu",
+        vietnamese = "Tieng Viet",
+        english = "English",
+        gameTitle = "Game: Anime Limitless",
+        safeReset = "Reset An Toan",
+        close = "Dong",
+        farmSelected = "FARM DA CHON",
+        farmNearest = "FARM GAN NHAT",
+        bossTarget = "MUC TIEU BOSS"
+    },
+    en = {
+        autoFarm = "AUTO FARM",
+        killAura = "KILL AURA",
+        autoFarmLevel = "AUTO FARM LEVEL",
+        autoChestAll = "AUTO CHEST ALL",
+        autoRoll = "AUTO ROLL FRUIT",
+        autoClick = "AUTO CLICK",
+        autoAbilities = "AUTO ABILITIES",
+        autoEquip = "AUTO EQUIP SLOT",
+        settings = "SETTINGS",
+        on = "ON",
+        off = "OFF",
+        target = "TARGET",
+        slot = "SLOT",
+        none = "None",
+        distance = "Distance",
+        method = "Method",
+        above = "Above",
+        ground = "Ground",
+        selectLanguage = "Select Language",
+        vietnamese = "Vietnamese",
+        english = "English",
+        gameTitle = "Game: Anime Limitless",
+        safeReset = "Safe Reset",
+        close = "Close",
+        farmSelected = "FARM SELECTED",
+        farmNearest = "FARM NEAREST",
+        bossTarget = "BOSS TARGET"
+    }
+}
+
+local function t(key)
+    return translations[currentLanguage][key] or key
+end
+
+-- ================= CAU HINH =================
+local theme = {
+    bg = Color3.fromRGB(20, 20, 25),
+    accent = Color3.fromRGB(0, 200, 255),
+    text = Color3.fromRGB(255, 255, 255),
+    button = Color3.fromRGB(35, 35, 45),
+    buttonOn = Color3.fromRGB(0, 150, 100),
+    danger = Color3.fromRGB(200, 50, 50)
+}
+
+-- Trang thai tinh nang
+local features = {
+    autoFarm = false,
+    killAura = false,
+    autoFarmLevel = false,
+    autoChestAll = false,
+    autoRoll = false,
+    autoClick = false,
+    autoAbilities = false,
+    autoEquip = false
+}
+
+local farm_distance = 7
+local farm_method = "Above"
+local auto_equip_slot = 1
+local equipDebounce = false
+
+local selected_mob_data = nil
+local selected_boss_data = nil
+local lastRollTime = 0
+local rollCooldown = 120
+
+local chest_connections = {}
+local chest_teleporting = false
+
+-- ================= DATA QUAI =================
+local EnemyNpcs = Workspace:WaitForChild("NPC's")
+
+local mobData = {
+    {Display = "Bandit [1-50]", Name = "Bandit", Spawn = Vector3.new(-119.98, 18.59, 50.68)},
+    {Display = "Bandit Boss [50-100]", Name = "Bandit Boss", Spawn = Vector3.new(-119.98, 18.59, 50.68)},
+    {Display = "Monkey [100-250]", Name = "Monkey", Spawn = Vector3.new(679.82, 20.49, -585.37)},
+    {Display = "King Gorilla [250-500]", Name = "King Gorilla", Spawn = Vector3.new(679.82, 20.49, -585.37)},
+    {Display = "Fishman Fighter [500-750]", Name = "Fishman Fighter", Spawn = Vector3.new(-823.85, 2.64, -722.25)},
+    {Display = "Fishman Guard [750-1000]", Name = "Fishman Guard", Spawn = Vector3.new(-823.85, 2.64, -722.25)},
+    {Display = "Arlog [1000-1500]", Name = "Arlog", Spawn = Vector3.new(-823.85, 2.64, -722.25)},
+    {Display = "Sand Genin [1500-2000]", Name = "Sand Genin", Spawn = Vector3.new(-913.83, 5.06, 523.48)},
+    {Display = "Sand Chunin [2000-2500]", Name = "Sand Chunin", Spawn = Vector3.new(-913.83, 5.06, 523.48)},
+    {Display = "Gaaro [2500-3000]", Name = "Gaaro", Spawn = Vector3.new(-622.92, 5.06, 865.20)},
+    {Display = "Leaf Chunin [3000-3500]", Name = "Leaf Chunin", Spawn = Vector3.new(830.92, 4.51, 908.69)},
+    {Display = "Leaf Jonin [3500-4000]", Name = "Leaf Jonin", Spawn = Vector3.new(830.92, 4.51, 908.69)},
+    {Display = "Hokage Narudo [4000-5000]", Name = "Hokage Narudo", Spawn = Vector3.new(830.92, 4.51, 908.69)},
+    {Display = "Truffle Minion [5000-5500]", Name = "Truffle Minion", Spawn = Vector3.new(-136.35, 7.89, -1619.82)},
+    {Display = "Truffle Elite [5500-6000]", Name = "Truffle Elite", Spawn = Vector3.new(-136.35, 7.89, -1619.82)},
+    {Display = "Baby Veguta [6000-6500]", Name = "Baby Veguta", Spawn = Vector3.new(-136.35, 7.89, -1619.82)},
+    {Display = "Saiyon [6500-7000]", Name = "Saiyon", Spawn = Vector3.new(1242.55, 13.15, -1330.78)},
+    {Display = "Android 23 [7000-8000]", Name = "Android 23", Spawn = Vector3.new(1242.55, 13.15, -1330.78)},
+    {Display = "Super 17 [8000-9000]", Name = "Super 17", Spawn = Vector3.new(1242.55, 13.15, -1330.78)}
+}
+
+local bossData = {
+    {Display = "Mihook [5000]", Name = "Mihook", Spawn = Vector3.new(1449.45, 13.13, -1664.29)},
+    {Display = "Kid Buu [6666]", Name = "Kid Buu", Spawn = Vector3.new(2792.33, -1747.45, -442.83)},
+    {Display = "Goko SSJ4 [8888]", Name = "Goko SSJ4", Spawn = Vector3.new(-49.33, -1026.49, -1736.22)},
+    {Display = "Baby Veguta [9999]", Name = "Baby Veguta", Spawn = Vector3.new(115.95, 7.89, -1819.52)}
+}
+
+-- ================= HAM HO TRO =================
+local function getNearestEnemy()
+    local char = player.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil end
+    
+    local nearest = nil
+    local nearestDist = math.huge
+    
+    for _, mob in pairs(mobData) do
+        local enemyModel = EnemyNpcs:FindFirstChild(mob.Name)
+        if enemyModel and enemyModel:FindFirstChild("HumanoidRootPart") then
+            local humanoid = enemyModel:FindFirstChildOfClass("Humanoid")
+            if humanoid and humanoid.Health > 0 then
+                local dist = (hrp.Position - enemyModel.HumanoidRootPart.Position).Magnitude
+                if dist < nearestDist and dist <= 25 then
+                    nearestDist = dist
+                    nearest = enemyModel
+                end
+            end
+        end
+    end
+    return nearest
+end
+
+local function attackEnemy(enemy)
+    if not enemy or not enemy:FindFirstChild("HumanoidRootPart") then return end
+    local char = player.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    
+    pcall(function()
+        hrp.CFrame = enemy.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
+        task.wait(0.05)
+        VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+        task.wait(0.05)
+        VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+    end)
+end
+
+local function getAllChests()
+    local chests = {}
+    local chestFolder = Workspace:FindFirstChild("Chests")
+    if chestFolder then
+        for _, item in pairs(chestFolder:GetChildren()) do
+            if item:IsA("Model") or item:IsA("BasePart") then
+                table.insert(chests, item)
+            end
+        end
+    end
+    return chests
+end
+
+local function teleportToAllChests()
+    if chest_teleporting then return end
+    chest_teleporting = true
+    
+    local char = player.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then chest_teleporting = false; return end
+    
+    local chests = getAllChests()
+    for _, chest in pairs(chests) do
+        if not features.autoChestAll or not is_script_active then break end
+        local chestPart = chest:IsA("Model") and (chest:FindFirstChildWhichIsA("BasePart") or chest:FindFirstChild("HumanoidRootPart")) or chest
+        if chestPart and chestPart.Parent then
+            pcall(function()
+                hrp.CFrame = chestPart.CFrame + Vector3.new(0, 3, 0)
+                hrp.Velocity = Vector3.zero
+            end)
+            task.wait(0.3)
+        end
+    end
+    chest_teleporting = false
+end
+
+local function tryRollFruit()
+    if not features.autoRoll or not is_script_active then return end
+    local currentTime = tick()
+    if currentTime - lastRollTime >= rollCooldown then
+        local remote = ReplicatedStorage:FindFirstChild("RollFruit") or ReplicatedStorage:FindFirstChild("Roll")
+        if remote then
+            pcall(function() remote:FireServer() end)
+            lastRollTime = currentTime
+        end
+    end
+end
+
+local function tryEquipSlot()
+    if not features.autoEquip or equipDebounce then return end
+    local char = player.Character
+    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+    if not humanoid or char:FindFirstChildOfClass("Tool") then return end
+    
+    local backpack = player:FindFirstChild("Backpack")
+    if not backpack then return end
+    
+    local tools = {}
+    for _, v in pairs(backpack:GetChildren()) do
+        if v:IsA("Tool") then table.insert(tools, v) end
+    end
+    
+    local targetTool = tools[auto_equip_slot]
+    if targetTool then
+        equipDebounce = true
+        pcall(function() humanoid:EquipTool(targetTool) end)
+        task.wait(1)
+        equipDebounce = false
+    end
+end
+
+-- ================= AUTO FARM =================
+local function teleportToMob()
+    if not features.autoFarm or not selected_mob_data then return end
+    local char = player.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if hrp then
+        local offset = farm_method == "Above" and Vector3.new(0, farm_distance, 0) or Vector3.new(0, 0, farm_distance)
+        hrp.CFrame = CFrame.new(selected_mob_data.Spawn) + offset
+    end
+end
+
+-- ================= LOOP CHINH =================
+connect(RunService.Heartbeat, function()
+    if not is_script_active then return end
+    
+    -- Kill Aura
+    if features.killAura then
+        local enemy = getNearestEnemy()
+        if enemy then attackEnemy(enemy) end
+    end
+    
+    -- Auto Farm Level (di chuyen den quai gan nhat)
+    if features.autoFarmLevel then
+        local enemy = getNearestEnemy()
+        if enemy and enemy:FindFirstChild("HumanoidRootPart") then
+            local char = player.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp and (hrp.Position - enemy.HumanoidRootPart.Position).Magnitude > 10 then
+                hrp.CFrame = enemy.HumanoidRootPart.CFrame * CFrame.new(0, 0, 5)
+            end
+        end
+    end
+    
+    -- Auto Roll
+    tryRollFruit()
+    
+    -- Auto Equip
+    tryEquipSlot()
+end)
+
+-- Auto Click
+connect(UserInputService.InputBegan, function(input, gameProcessed)
+    if gameProcessed then return end
+    if features.autoClick and input.UserInputType == Enum.UserInputType.MouseButton1 then
+        task.wait(0.1)
+        VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+        task.wait(0.05)
+        VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+    end
+end)
+
+-- ================= GIAO DIEN MOBILE =================
+local pGui = player:WaitForChild("PlayerGui")
+if pGui:FindFirstChild("ThanhNhonHub") then pGui.ThanhNhonHub:Destroy() end
+
+local sg = Instance.new("ScreenGui", pGui)
+sg.Name = "ThanhNhonHub"
+sg.ResetOnSpawn = false
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local isMinimized = false
+
+-- Frame chinh
+local main = Instance.new("Frame", sg)
+main.Size = UDim2.new(0, 350, 0, 500)
+main.Position = UDim2.new(0.5, -175, 0.5, -250)
+main.BackgroundColor3 = theme.bg
+main.BackgroundTransparency = 0.05
+main.ClipsDescendants = true
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = theme.accent
+stroke.Thickness = 1.5
+
+-- Tieu de
+local title = Instance.new("TextLabel", main)
+title.Size = UDim2.new(1, -20, 0, 40)
+title.Position = UDim2.new(0, 10, 0, 5)
+title.Text = "THANH NHƠN HUB"
+title.TextColor3 = theme.accent
+title.Font = Enum.Font.GothamBold
+title.TextSize = 20
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.BackgroundTransparency = 1
+
+local subtitle = Instance.new("TextLabel", main)
+subtitle.Size = UDim2.new(1, -20, 0, 20)
+subtitle.Position = UDim2.new(0, 10, 0, 42)
+subtitle.Text = t("gameTitle")
+subtitle.TextColor3 = Color3.fromRGB(150, 150, 150)
+subtitle.Font = Enum.Font.Gotham
+subtitle.TextSize = 11
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.BackgroundTransparency = 1
+
+-- Nut dong
+local closeBtn = Instance.new("TextButton", main)
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -40, 0, 10)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.BackgroundColor3 = theme.danger
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 16
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
+closeBtn.MouseButton1Click:Connect(function()
+    sg:Destroy()
+    is_script_active = false
+end)
+
+-- Nut thu nho
+local miniBtn = Instance.new("TextButton", main)
+miniBtn.Size = UDim2.new(0, 30, 0, 30)
+miniBtn.Position = UDim2.new(1, -80, 0, 10)
+miniBtn.Text = "_"
+miniBtn.TextColor3 = Color3.new(1,1,1)
+miniBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+miniBtn.Font = Enum.Font.GothamBold
+miniBtn.TextSize = 20
+Instance.new("UICorner", miniBtn).CornerRadius = UDim.new(0, 8)
+miniBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    main.Size = isMinimized and UDim2.new(0, 350, 0, 50) or UDim2.new(0, 350, 0, 500)
+    scroll.Visible = not isMinimized
+end)
+
+-- ScrollFrame chua cac nut
+local scroll = Instance.new("ScrollingFrame", main)
+scroll.Size = UDim2.new(1, -20, 1, -95)
+scroll.Position = UDim2.new(0, 10, 0, 70)
+scroll.BackgroundTransparency = 1
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.ScrollBarThickness = 4
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+local layout = Instance.new("UIListLayout", scroll)
+layout.Padding = UDim.new(0, 6)
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+-- Ham tao nut chuc nang
+local function createButton(text, getState, toggleFunc, color)
+    local btn = Instance.new("TextButton", scroll)
+    btn.Size = UDim2.new(0, 310, 0, 45)
+    btn.Text = text .. ": " .. (getState() and t("on") or t("off"))
+    btn.BackgroundColor3 = getState() and theme.buttonOn or theme.button
+    btn.TextColor3 = theme.text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 15
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
+    
+    btn.MouseButton1Click:Connect(function()
+        toggleFunc()
+        btn.Text = text .. ": " .. (getState() and t("on") or t("off"))
+        btn.BackgroundColor3 = getState() and theme.buttonOn or theme.button
+    end)
+    return btn
+end
+
+-- Ham tao dropdown
+local function createDropdown(label, options, getSelected, onSelect)
+    local container = Instance.new("Frame", scroll)
+    container.Size = UDim2.new(0, 310, 0, 65)
+    container.BackgroundTransparency = 1
+    
+    local lbl = Instance.new("TextLabel", container)
+    lbl.Size = UDim2.new(1, 0, 0, 20)
+    lbl.Text = label
+    lbl.TextColor3 = theme.text
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 12
+    lbl.BackgroundTransparency = 1
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    
+    local dropdownBtn = Instance.new("TextButton", container)
+    dropdownBtn.Size = UDim2.new(1, 0, 0, 40)
+    dropdownBtn.Position = UDim2.new(0, 0, 0, 22)
+    dropdownBtn.Text = getSelected().Display
+    dropdownBtn.BackgroundColor3 = theme.button
+    dropdownBtn.TextColor3 = theme.text
+    dropdownBtn.Font = Enum.Font.Gotham
+    dropdownBtn.TextSize = 14
+    Instance.new("UICorner", dropdownBtn).CornerRadius = UDim.new(0, 8)
+    
+    local listFrame = Instance.new("Frame", container)
+    listFrame.Size = UDim2.new(1, 0, 0, 0)
+    listFrame.Position = UDim2.new(0, 0, 0, 62)
+    listFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    listFrame.Visible = false
+    Instance.new("UICorner", listFrame).CornerRadius = UDim.new(0, 8)
+    
+    local listLayout = Instance.new("UIListLayout", listFrame)
+    listLayout.Padding = UDim.new(0, 2)
+    
+    dropdownBtn.MouseButton1Click:Connect(function()
+        listFrame.Visible = not listFrame.Visible
+        if listFrame.Visible then
+            listFrame.Size = UDim2.new(1, 0, 0, math.min(#options * 40, 200))
+        end
+    end)
+    
+    for _, opt in pairs(options) do
+        local optBtn = Instance.new("TextButton", listFrame)
+        optBtn.Size = UDim2.new(1, 0, 0, 40)
+        optBtn.Text = opt.Display
+        optBtn.BackgroundColor3 = theme.button
+        optBtn.TextColor3 = theme.text
+        optBtn.Font = Enum.Font.Gotham
+        optBtn.TextSize = 14
+        Instance.new("UICorner", optBtn).CornerRadius = UDim.new(0, 6)
+        
+        optBtn.MouseButton1Click:Connect(function()
+            dropdownBtn.Text = opt.Display
+            onSelect(opt)
+            listFrame.Visible = false
+        end)
+    end
+    
+    return container
+end
+
+-- Khoi tao cac nut chuc nang
+createButton(t("autoFarm"), function() return features.autoFarm end, function()
+    features.autoFarm = not features.autoFarm
+    if features.autoFarm then
+        features.killAura = false
+        features.autoFarmLevel = false
+        features.autoChestAll = false
+        teleportToMob()
+    end
+end)
+
+createButton(t("killAura"), function() return features.killAura end, function()
+    features.killAura = not features.killAura
+    if features.killAura then
+        features.autoFarm = false
+        features.autoFarmLevel = false
+        features.autoChestAll = false
+    end
+end)
+
+createButton(t("autoFarmLevel"), function() return features.autoFarmLevel end, function()
+    features.autoFarmLevel = not features.autoFarmLevel
+    if features.autoFarmLevel then
+        features.autoFarm = false
+        features.killAura = false
+        features.autoChestAll = false
+    end
+end)
+
+createButton(t("autoChestAll"), function() return features.autoChestAll end, function()
+    features.autoChestAll = not features.autoChestAll
+    if features.autoChestAll then
+        features.autoFarm = false
+        features.killAura = false
+        features.autoFarmLevel = false
+        teleportToAllChests()
+    end
+end)
+
+createButton(t("autoRoll"), function() return features.autoRoll end, function()
+    features.autoRoll = not features.autoRoll
+end)
+
+createButton(t("autoClick"), function() return features.autoClick end, function()
+    features.autoClick = not features.autoClick
+end)
+
+createButton(t("autoAbilities"), function() return features.autoAbilities end, function()
+    features.autoAbilities = not features.autoAbilities
+end)
+
+createButton(t("autoEquip"), function() return features.autoEquip end, function()
+    features.autoEquip = not features.autoEquip
+end)
+
+-- Dropdown chon quai
+createDropdown(t("target"), mobData, function() return selected_mob_data or mobData[1] end, function(opt)
+    selected_mob_data = opt
+    if features.autoFarm then teleportToMob() end
+end)
+
+-- Dropdown chon slot equip
+local slotOptions = {}
+for i = 1, 8 do
+    table.insert(slotOptions, {Display = t("slot") .. " " .. i, Value = i})
+end
+createDropdown(t("autoEquip"), slotOptions, function() return {Display = t("slot") .. " " .. auto_equip_slot} end, function(opt)
+    auto_equip_slot = opt.Value
+end)
+
+-- Nut reset
+local resetBtn = Instance.new("TextButton", scroll)
+resetBtn.Size = UDim2.new(0, 310, 0, 45)
+resetBtn.Text = t("safeReset")
+resetBtn.BackgroundColor3 = theme.danger
+resetBtn.TextColor3 = theme.text
+resetBtn.Font = Enum.Font.GothamBold
+resetBtn.TextSize = 15
+Instance.new("UICorner", resetBtn).CornerRadius = UDim.new(0, 10)
+resetBtn.MouseButton1Click:Connect(function()
+    player.Character:BreakJoints()
+    task.wait(1)
+    player:LoadCharacter()
+end)
+
+-- Nut chon ngon ngu
+local langBtn = Instance.new("TextButton", scroll)
+langBtn.Size = UDim2.new(0, 310, 0, 45)
+langBtn.Text = "🌐 " .. t("selectLanguage")
+langBtn.BackgroundColor3 = theme.button
+langBtn.TextColor3 = theme.text
+langBtn.Font = Enum.Font.GothamBold
+langBtn.TextSize = 15
+Instance.new("UICorner", langBtn).CornerRadius = UDim.new(0, 10)
+
+local langFrame = nil
+langBtn.MouseButton1Click:Connect(function()
+    if langFrame then langFrame:Destroy() end
+    langFrame = Instance.new("Frame", sg)
+    langFrame.Size = UDim2.new(0, 300, 0, 150)
+    langFrame.Position = UDim2.new(0.5, -150, 0.5, -75)
+    langFrame.BackgroundColor3 = theme.bg
+    Instance.new("UICorner", langFrame).CornerRadius = UDim.new(0, 12)
+    
+    local langTitle = Instance.new("TextLabel", langFrame)
+    langTitle.Size = UDim2.new(1, 0, 0, 40)
+    langTitle.Position = UDim2.new(0, 0, 0, 10)
+    langTitle.Text = t("selectLanguage")
+    langTitle.TextColor3 = theme.accent
+    langTitle.Font = Enum.Font.GothamBold
+    langTitle.TextSize = 16
+    langTitle.BackgroundTransparency = 1
+    
+    local viBtn = Instance.new("TextButton", langFrame)
+    viBtn.Size = UDim2.new(0, 120, 0, 40)
+    viBtn.Position = UDim2.new(0.5, -130, 0.5, 20)
+    viBtn.Text = t("vietnamese")
+    viBtn.BackgroundColor3 = theme.button
+    viBtn.TextColor3 = theme.text
+    viBtn.Font = Enum.Font.Gotham
+    viBtn.TextSize = 14
+    Instance.new("UICorner", viBtn).CornerRadius = UDim.new(0, 8)
+    viBtn.MouseButton1Click:Connect(function()
+        currentLanguage = "vi"
+        langFrame:Destroy()
+        sg:Destroy()
+        loadstring(game:HttpGet("https://pastebin.com/raw/yourscript"))() -- Thay link neu can
+    end)
+    
+    local enBtn = Instance.new("TextButton", langFrame)
+    enBtn.Size = UDim2.new(0, 120, 0, 40)
+    enBtn.Position = UDim2.new(0.5, 10, 0.5, 20)
+    enBtn.Text = t("english")
+    enBtn.BackgroundColor3 = theme.button
+    enBtn.TextColor3 = theme.text
+    enBtn.Font = Enum.Font.Gotham
+    enBtn.TextSize = 14
+    Instance.new("UICorner", enBtn).CornerRadius = UDim.new(0, 8)
+    enBtn.MouseButton1Click:Connect(function()
+        currentLanguage = "en"
+        langFrame:Destroy()
+        sg:Destroy()
+        loadstring(game:HttpGet("https://pastebin.com/raw/yourscript"))() -- Thay link neu can
+    end)
+end)
+
+-- Khoi tao mac dinh
+selected_mob_data = mobData[1]
+
+print("Thanh Nhon Hub da khoi tao thanh cong!")
