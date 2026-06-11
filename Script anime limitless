@@ -610,7 +610,7 @@ langBtn.MouseButton1Click:Connect(function()
         currentLanguage = "vi"
         langFrame:Destroy()
         sg:Destroy()
-        loadstring(game:HttpGet("https://pastebin.com/raw/yourscript"))() -- Thay link neu can
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/chauthanhnhon08-maker/script-anime-limitless-v5/refs/heads/main/Script%20anime%20limitless"))() -- Thay link neu can
     end)
     
     local enBtn = Instance.new("TextButton", langFrame)
@@ -626,7 +626,7 @@ langBtn.MouseButton1Click:Connect(function()
         currentLanguage = "en"
         langFrame:Destroy()
         sg:Destroy()
-        loadstring(game:HttpGet("https://pastebin.com/raw/yourscript"))() -- Thay link neu can
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/chauthanhnhon08-maker/script-anime-limitless-v5/refs/heads/main/Script%20anime%20limitless"))() -- Thay link neu can
     end)
 end)
 
